@@ -202,13 +202,15 @@ impl LlmProvider for OpenAiProvider {
             let mut stream = response.bytes_stream();
 
             let mut buffer = String::new();
+            let mut pending_bytes: Vec<u8> = Vec::new();
             let mut stream_done = false;
             while !stream_done {
                 let Some(chunk) = stream.next().await else {
                     break;
                 };
                 let chunk = chunk?;
-                buffer.push_str(&String::from_utf8_lossy(&chunk));
+                pending_bytes.extend_from_slice(&chunk);
+                buffer.push_str(&super::drain_complete_utf8(&mut pending_bytes));
 
                 // Process SSE lines
                 while let Some(line_end) = buffer.find('\n') {

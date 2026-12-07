@@ -122,6 +122,61 @@ pub fn create_provider(
     }
 }
 
+/// Decodes the complete UTF-8 characters at the front of `pending` and leaves
+/// a character cut off at the end of a network chunk for the next chunk.
+/// Decoding each chunk on its own turned split Korean characters into U+FFFD.
+pub(crate) fn drain_complete_utf8(pending: &mut Vec<u8>) -> String {
+    let mut out = String::new();
+    loop {
+        match std::str::from_utf8(pending) {
+            Ok(text) => {
+                out.push_str(text);
+                pending.clear();
+                return out;
+            }
+            Err(error) => {
+                let valid = error.valid_up_to();
+                out.push_str(std::str::from_utf8(&pending[..valid]).unwrap());
+                match error.error_len() {
+                    // Incomplete character at the end: wait for more bytes.
+                    None => {
+                        pending.drain(..valid);
+                        return out;
+                    }
+                    Some(bad) => {
+                        out.push('\u{FFFD}');
+                        pending.drain(..valid + bad);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod utf8_stream_tests {
+    use super::drain_complete_utf8;
+
+    #[test]
+    fn joins_korean_character_split_across_chunks() {
+        let bytes = "기대한다는".as_bytes();
+        let mut pending = Vec::new();
+        let mut text = String::new();
+        for chunk in [&bytes[..4], &bytes[4..8], &bytes[8..]] {
+            pending.extend_from_slice(chunk);
+            text.push_str(&drain_complete_utf8(&mut pending));
+        }
+        assert_eq!(text, "기대한다는");
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn replaces_truly_invalid_bytes() {
+        let mut pending = vec![b'a', 0xFF, b'b'];
+        assert_eq!(drain_complete_utf8(&mut pending), "a\u{FFFD}b");
+    }
+}
+
 #[cfg(test)]
 mod provider_capability_tests {
     use super::*;

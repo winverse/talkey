@@ -287,10 +287,12 @@ impl LlmProvider for CloudLlmProvider {
             let mut full_text = String::new();
             let mut stream = response.bytes_stream();
             let mut buffer = String::new();
+            let mut pending_bytes: Vec<u8> = Vec::new();
 
             while let Some(chunk) = stream.next().await {
                 let chunk = chunk?;
-                buffer.push_str(&String::from_utf8_lossy(&chunk));
+                pending_bytes.extend_from_slice(&chunk);
+                buffer.push_str(&super::drain_complete_utf8(&mut pending_bytes));
 
                 while let Some(line_end) = buffer.find('\n') {
                     let line = buffer[..line_end].trim().to_string();
