@@ -215,9 +215,18 @@ pub fn spawn_microphone_watcher(app: tauri::AppHandle) {
                 changed
             };
             if changed {
-                // A microphone plugged in while muted starts muted too.
+                // A microphone plugged in while muted starts muted too, and
+                // one unplugged while muted gets its volume back once it
+                // returns after unmuting.
                 if mic_muted() {
                     audio::mic_mute::set_muted(true);
+                } else {
+                    let restored = audio::mic_mute::restore_reconnected();
+                    if restored > 0 {
+                        tracing::info!(
+                            "Microphone volume restored on {restored} reconnected device(s)"
+                        );
+                    }
                 }
                 refresh_tray(&app);
             }
