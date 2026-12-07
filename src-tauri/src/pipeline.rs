@@ -2289,7 +2289,14 @@ impl PipelineHandle {
             voice_intent: voice_intent.clone(),
         };
 
-        let polish_result = provider.polish(&llm_config, &req, Some(&on_chunk)).await;
+        let polish_result = provider
+            .polish(&llm_config, &req, Some(&on_chunk))
+            .await
+            .map(|mut response| {
+                response.polished_text =
+                    crate::llm::strip_meta_commentary(&response.polished_text, &req.raw_text);
+                response
+            });
         drop(on_chunk);
         let streaming_report = match streaming_worker.take() {
             Some(worker) => worker.finish().await,

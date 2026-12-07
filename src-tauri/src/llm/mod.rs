@@ -177,6 +177,76 @@ mod utf8_stream_tests {
     }
 }
 
+/// Paragraph openers that mark the model talking to itself instead of
+/// polishing ("Wait, I should output only the polished text...").
+const META_COMMENTARY_OPENERS: &[&str] = &[
+    "wait",
+    "let me",
+    "i need to",
+    "i should",
+    "i must",
+    "hmm",
+    "note:",
+    "(note",
+    "correction:",
+];
+
+/// Drops self-commentary that small models sometimes append after the
+/// polished text, keeping everything before the first commentary paragraph.
+/// An opener that the speaker actually said (present in `raw_text`) is kept.
+pub fn strip_meta_commentary(polished: &str, raw_text: &str) -> String {
+    let raw_lower = raw_text.to_lowercase();
+    let paragraphs: Vec<&str> = polished.split("\n\n").collect();
+    for (index, paragraph) in paragraphs.iter().enumerate().skip(1) {
+        let head = paragraph.trim_start().to_lowercase();
+        let is_meta = META_COMMENTARY_OPENERS
+            .iter()
+            .any(|opener| head.starts_with(opener) && !raw_lower.contains(opener));
+        if is_meta {
+            let kept = paragraphs[..index].join("\n\n").trim_end().to_string();
+            if !kept.is_empty() {
+                return kept;
+            }
+        }
+    }
+    polished.to_string()
+}
+
+#[cfg(test)]
+mod meta_commentary_tests {
+    use super::strip_meta_commentary;
+
+    #[test]
+    fn drops_wait_paragraph_and_retry() {
+        let out = "베란다에 뒀어\n\nWait, I should output only the polished text. Let me redo that.\n\n베란다에 뒀어";
+        assert_eq!(
+            strip_meta_commentary(out, "베란다에 뒀어."),
+            "베란다에 뒀어"
+        );
+    }
+
+    #[test]
+    fn keeps_clean_multi_paragraph_text() {
+        let out = "첫 문단\n\n둘째 문단";
+        assert_eq!(strip_meta_commentary(out, "첫 문단 둘째 문단"), out);
+    }
+
+    #[test]
+    fn keeps_opener_the_speaker_said() {
+        let out = "Done for today\n\nWait for the build to finish";
+        assert_eq!(
+            strip_meta_commentary(out, "done for today wait for the build to finish"),
+            out
+        );
+    }
+
+    #[test]
+    fn keeps_text_when_commentary_is_first() {
+        let out = "Wait here";
+        assert_eq!(strip_meta_commentary(out, "기다려"), out);
+    }
+}
+
 #[cfg(test)]
 mod provider_capability_tests {
     use super::*;
