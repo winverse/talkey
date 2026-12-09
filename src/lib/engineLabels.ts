@@ -65,6 +65,23 @@ const PRIMARY_LABELS: Record<string, string> = {
   RightCtrl: 'Right Ctrl',
   RightShift: 'Right Shift',
   LeftShift: 'Left Shift',
+  Numpad0: 'Num 0',
+  Numpad1: 'Num 1',
+  Numpad2: 'Num 2',
+  Numpad3: 'Num 3',
+  Numpad4: 'Num 4',
+  Numpad5: 'Num 5',
+  Numpad6: 'Num 6',
+  Numpad7: 'Num 7',
+  Numpad8: 'Num 8',
+  Numpad9: 'Num 9',
+  NumpadAdd: 'Num +',
+  NumpadSubtract: 'Num -',
+  NumpadMultiply: 'Num *',
+  NumpadDivide: 'Num /',
+  NumpadDecimal: 'Num .',
+  NumpadEnter: 'Num Enter',
+  NumpadEqual: 'Num =',
 }
 
 function primaryLabel(primary: string): string {

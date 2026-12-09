@@ -226,6 +226,49 @@ describe('ShortcutBindingList', () => {
     expect(onChange.mock.calls[0][0][1]).toMatchObject({ primary: '/' })
   })
 
+  it.each([
+    ['+', 'NumpadAdd', 'Num +'],
+    ['1', 'Numpad1', 'Num 1'],
+  ])('records keypad %s by position as a lone %s hotkey', (key, code, label) => {
+    const onChange = vi.fn()
+    render(
+      <ShortcutBindingList
+        role="dictation"
+        label="Dictate"
+        bindings={[ctrlSlash]}
+        otherBindings={[]}
+        required
+        specialOptions={[]}
+        onChange={onChange}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add shortcut' }))
+    fireEvent.keyDown(window, { key, code })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(label.replace('+', '\\+')) }))
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls[0][0][1]).toEqual({ primary: code, modifiers: [] })
+  })
+
+  it('still ignores the main row 1 pressed alone', () => {
+    render(
+      <ShortcutBindingList
+        role="dictation"
+        label="Dictate"
+        bindings={[ctrlSlash]}
+        otherBindings={[]}
+        required
+        specialOptions={[]}
+        onChange={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add shortcut' }))
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' })
+    expect(screen.getByRole('button', { name: 'Press a key combination...' })).toBeInTheDocument()
+  })
+
   it('resumes global hotkeys when capture is abandoned by unmounting', () => {
     const { unmount } = render(
       <ShortcutBindingList

@@ -1084,6 +1084,23 @@ pub fn parse_hotkey(s: &str) -> Option<Shortcut> {
         "=" | "equal" => Code::Equal,
         "[" | "bracketleft" => Code::BracketLeft,
         "]" | "bracketright" => Code::BracketRight,
+        "numpad0" | "num0" => Code::Numpad0,
+        "numpad1" | "num1" => Code::Numpad1,
+        "numpad2" | "num2" => Code::Numpad2,
+        "numpad3" | "num3" => Code::Numpad3,
+        "numpad4" | "num4" => Code::Numpad4,
+        "numpad5" | "num5" => Code::Numpad5,
+        "numpad6" | "num6" => Code::Numpad6,
+        "numpad7" | "num7" => Code::Numpad7,
+        "numpad8" | "num8" => Code::Numpad8,
+        "numpad9" | "num9" => Code::Numpad9,
+        "numpadadd" | "numadd" | "numpadplus" => Code::NumpadAdd,
+        "numpadsubtract" | "numsubtract" | "numpadminus" => Code::NumpadSubtract,
+        "numpadmultiply" | "nummultiply" => Code::NumpadMultiply,
+        "numpaddivide" | "numdivide" => Code::NumpadDivide,
+        "numpaddecimal" | "numdecimal" => Code::NumpadDecimal,
+        "numpadenter" | "numenter" => Code::NumpadEnter,
+        "numpadequal" | "numequal" => Code::NumpadEqual,
         _ => return None,
     };
 
@@ -1098,6 +1115,43 @@ pub fn parse_hotkey(s: &str) -> Option<Shortcut> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_parse_hotkey_numpad_alone_and_with_modifier() {
+        let add = parse_hotkey("NumpadAdd").unwrap();
+        assert_eq!(add.mods, Modifiers::empty());
+        assert_eq!(add.key, Code::NumpadAdd);
+
+        let one = parse_hotkey("Command+Numpad1").unwrap();
+        assert_eq!(one.mods, Modifiers::SUPER);
+        assert_eq!(one.key, Code::Numpad1);
+        // The main row's 1 stays a different key.
+        assert_eq!(parse_hotkey("1").unwrap().key, Code::Digit1);
+    }
+
+    #[test]
+    fn test_numpad_binding_registers_alongside_right_command() {
+        let config = storage::HotkeyConfig {
+            dictation_bindings: vec![
+                storage::ShortcutBinding::from_hotkey("RightCommand").unwrap(),
+                storage::ShortcutBinding::from_hotkey("NumpadAdd").unwrap(),
+            ],
+            ask_bindings: Vec::new(),
+            translate_bindings: Vec::new(),
+            dictation: storage::ShortcutBinding::from_hotkey("RightCommand").unwrap(),
+            ask: None,
+            translate: None,
+            edit_selection: None,
+            switch_scene: None,
+            open_app: None,
+            dictation_mode: "toggle".to_string(),
+        };
+        let plan = hotkey_registration_plan_from_config_for_platform(&config, "macos").unwrap();
+        assert_eq!(plan.native.len(), 1);
+        assert_eq!(plan.global.len(), 1);
+        assert_eq!(plan.global[0].shortcut.key, Code::NumpadAdd);
+        assert_eq!(plan.global[0].shortcut.mods, Modifiers::empty());
+    }
 
     #[test]
     fn test_parse_hotkey_ctrl_slash() {

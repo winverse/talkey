@@ -437,6 +437,28 @@ function normalizeModifier(value: string): string | null {
   }
 }
 
+const NUMPAD_PRIMARY: Record<string, string> = Object.fromEntries(
+  [
+    'Numpad0',
+    'Numpad1',
+    'Numpad2',
+    'Numpad3',
+    'Numpad4',
+    'Numpad5',
+    'Numpad6',
+    'Numpad7',
+    'Numpad8',
+    'Numpad9',
+    'NumpadAdd',
+    'NumpadSubtract',
+    'NumpadMultiply',
+    'NumpadDivide',
+    'NumpadDecimal',
+    'NumpadEnter',
+    'NumpadEqual',
+  ].map((name) => [name.toLowerCase(), name]),
+)
+
 function normalizePrimary(value: string): string | null {
   const trimmed = value.trim()
   if (!trimmed) return null
@@ -503,6 +525,7 @@ function normalizePrimary(value: string): string | null {
   }
   if (nativePrimary[lower]) return nativePrimary[lower]
   if (named[lower]) return named[lower]
+  if (NUMPAD_PRIMARY[lower]) return NUMPAD_PRIMARY[lower]
   if (/^f([1-9]|1[0-2])$/.test(lower)) return lower.toUpperCase()
   if (/^[a-z0-9]$/.test(lower)) return lower.toUpperCase()
   return null

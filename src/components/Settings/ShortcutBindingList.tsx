@@ -72,6 +72,31 @@ const COMBO_CODE_KEYS: Record<string, string> = {
   ArrowRight: 'Right',
 }
 
+/**
+ * Numeric keypad keys (by `event.code`). They are recorded by position so a
+ * keypad `1` or `+` never collapses into the main row's `1` or `=`, and they
+ * can be used alone like F1-F12.
+ */
+const NUMPAD_CODES = new Set([
+  'Numpad0',
+  'Numpad1',
+  'Numpad2',
+  'Numpad3',
+  'Numpad4',
+  'Numpad5',
+  'Numpad6',
+  'Numpad7',
+  'Numpad8',
+  'Numpad9',
+  'NumpadAdd',
+  'NumpadSubtract',
+  'NumpadMultiply',
+  'NumpadDivide',
+  'NumpadDecimal',
+  'NumpadEnter',
+  'NumpadEqual',
+])
+
 function comboKeyFromCode(code: string): string | null {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3)
   if (/^Digit[0-9]$/.test(code)) return code.slice(5)
@@ -230,6 +255,11 @@ export function HotkeyRecorder({
           proposeHotkey(`${heldRight.current}+${comboKey}`)
           return
         }
+      }
+      if (NUMPAD_CODES.has(event.code)) {
+        parts.push(event.code)
+        proposeHotkey(parts.join('+'))
+        return
       }
       const keyMap: Record<string, string> = {
         ' ': 'Space',
