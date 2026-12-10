@@ -1,7 +1,8 @@
 use crate::audio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_store::StoreExt;
 
 /// Managed tray icon handle for dynamic menu/tooltip updates.
@@ -235,14 +236,28 @@ pub fn spawn_microphone_watcher(app: tauri::AppHandle) {
         .unwrap_or_else(|e| tracing::warn!("Failed to start the microphone watcher: {}", e));
 }
 
-/// Whether the microphone is muted system-wide from the tray.
-static MIC_MUTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Whether Talkey's own toggle muted the microphones. While set, a microphone
+/// that is plugged in or reconnects is muted too.
+static MIC_MUTED: AtomicBool = AtomicBool::new(false);
+/// Whether the default microphone is muted or silent right now, whoever did
+/// it: Talkey, a Stream Deck button, or another app. The tray icon, the menu
+/// label and the capsule show this.
+static SYSTEM_MUTED: AtomicBool = AtomicBool::new(false);
 
 /// Menu id for muting or unmuting the microphone system-wide.
 pub const MIC_MUTE_ID: &str = "toggle_mic_mute";
+/// Event sent to the windows with the new state when `SYSTEM_MUTED` changes.
+pub const MIC_MUTED_EVENT: &str = "mic:muted";
+/// How often the mute watcher reads the system state.
+const MIC_MUTE_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
 fn mic_muted() -> bool {
-    MIC_MUTED.load(std::sync::atomic::Ordering::SeqCst)
+    MIC_MUTED.load(Ordering::SeqCst)
+}
+
+/// Whether the default microphone is muted or silent, as last read.
+pub fn system_muted() -> bool {
+    SYSTEM_MUTED.load(Ordering::SeqCst)
 }
 
 /// Reads the current system mute state and shows it in the tray icon.
@@ -250,10 +265,9 @@ pub fn init_mic_mute(app: &tauri::AppHandle) {
     if !audio::mic_mute::SUPPORTED {
         return;
     }
-    MIC_MUTED.store(
-        audio::mic_mute::is_muted(),
-        std::sync::atomic::Ordering::SeqCst,
-    );
+    let muted = audio::mic_mute::is_muted();
+    MIC_MUTED.store(muted, Ordering::SeqCst);
+    SYSTEM_MUTED.store(muted, Ordering::SeqCst);
     update_tray_icon(app);
     refresh_tray(app);
 }
@@ -263,22 +277,61 @@ pub fn toggle_mic_mute(app: &tauri::AppHandle) {
     if !audio::mic_mute::SUPPORTED {
         return;
     }
-    let muted = !mic_muted();
+    let muted = !system_muted();
     let changed = audio::mic_mute::set_muted(muted);
     tracing::info!(
         "Microphone {} on {changed} input device(s)",
         if muted { "muted" } else { "unmuted" }
     );
-    MIC_MUTED.store(muted, std::sync::atomic::Ordering::SeqCst);
+    let now = audio::mic_mute::is_muted();
+    MIC_MUTED.store(muted && now, Ordering::SeqCst);
+    apply_system_muted(app, now);
+}
+
+/// Records a new system mute state and updates the tray and the windows.
+/// Returns whether the state changed.
+fn apply_system_muted(app: &tauri::AppHandle, muted: bool) -> bool {
+    if SYSTEM_MUTED.swap(muted, Ordering::SeqCst) == muted {
+        return false;
+    }
+    if !muted {
+        // Unmuted from somewhere else: stop muting reconnected microphones.
+        MIC_MUTED.store(false, Ordering::SeqCst);
+    }
     update_tray_icon(app);
     refresh_tray(app);
+    if let Err(e) = app.emit(MIC_MUTED_EVENT, muted) {
+        tracing::warn!("Failed to send the microphone mute state: {}", e);
+    }
+    true
+}
+
+/// Follows mute changes made outside Talkey, such as a Stream Deck button.
+pub fn spawn_mic_mute_watcher(app: tauri::AppHandle) {
+    if !audio::mic_mute::SUPPORTED {
+        return;
+    }
+    std::thread::Builder::new()
+        .name("tray-mic-mute".to_string())
+        .spawn(move || loop {
+            std::thread::sleep(MIC_MUTE_POLL);
+            let muted = audio::mic_mute::is_muted();
+            if apply_system_muted(&app, muted) {
+                tracing::info!(
+                    "Microphone {} outside Talkey",
+                    if muted { "muted" } else { "unmuted" }
+                );
+            }
+        })
+        .map(|_| ())
+        .unwrap_or_else(|e| tracing::warn!("Failed to start the mute watcher: {}", e));
 }
 
 /// Shows a "no" sign in the menu bar while the microphone is muted.
 fn update_tray_icon(app: &tauri::AppHandle) {
     #[cfg(target_os = "macos")]
     {
-        let muted = mic_muted();
+        let muted = system_muted();
         let icon = if muted {
             tauri::include_image!("icons/tray-muted-template.png")
         } else {
@@ -369,7 +422,7 @@ pub fn build_tray_menu(
     let mic_mute = MenuItem::with_id(
         app,
         MIC_MUTE_ID,
-        if mic_muted() {
+        if system_muted() {
             labels.unmute_mic
         } else {
             labels.mute_mic

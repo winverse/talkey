@@ -261,6 +261,7 @@
     }
   },
   "capsule": {
+    "micMuted": "麦克风已关闭",
     "cancelRecording": "取消录音",
     "finishRecording": "Finish dictation",
     "cancelled": "Dictation cancelled",
