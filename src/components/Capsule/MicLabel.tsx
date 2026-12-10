@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Mic } from 'lucide-react'
+import { Mic, MicOff } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import { getInputDeviceName } from '../../lib/tauri'
+import { useMicMuted } from './useMicMuted'
 
-/** Small label above the capsule naming the microphone that is listening. */
+/**
+ * Small label above the capsule naming the microphone that is listening, or
+ * warning in red that the microphone is muted.
+ */
 export function MicLabel({ capsuleWidth }: { capsuleWidth: number }) {
+  const { t } = useTranslation()
+  const muted = useMicMuted()
   const [name, setName] = useState<string | null>(null)
 
   useEffect(() => {
@@ -19,7 +26,8 @@ export function MicLabel({ capsuleWidth }: { capsuleWidth: number }) {
     }
   }, [])
 
-  if (!name) return null
+  if (!name && !muted) return null
+  const text = muted ? t('capsule.micMuted') : name
 
   return (
     <motion.div
@@ -29,11 +37,19 @@ export function MicLabel({ capsuleWidth }: { capsuleWidth: number }) {
       className="pointer-events-none absolute left-0 flex justify-center px-1"
       // Span the whole window (capsule + 12px padding each side) for long names.
       style={{ width: capsuleWidth + 24, bottom: 'calc(50% + 24px)' }}
-      title={name}
+      title={text ?? undefined}
     >
-      <div className="capsule-label flex h-[20px] max-w-full items-center gap-1 rounded-full px-2 text-[10.5px] font-medium text-white/85">
-        <Mic size={10} strokeWidth={2.4} className="flex-shrink-0 text-white/60" />
-        <span className="truncate">{name}</span>
+      <div
+        className={`capsule-label flex h-[20px] max-w-full items-center gap-1 rounded-full px-2 text-[10.5px] font-medium ${
+          muted ? 'bg-red-600/90 text-white' : 'text-white/85'
+        }`}
+      >
+        {muted ? (
+          <MicOff size={10} strokeWidth={2.4} className="flex-shrink-0 text-white" />
+        ) : (
+          <Mic size={10} strokeWidth={2.4} className="flex-shrink-0 text-white/60" />
+        )}
+        <span className="truncate">{text}</span>
       </div>
     </motion.div>
   )

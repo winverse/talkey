@@ -261,6 +261,7 @@
     }
   },
   "capsule": {
+    "micMuted": "マイクオフ",
     "cancelRecording": "録音をキャンセル",
     "finishRecording": "Finish dictation",
     "cancelled": "Dictation cancelled",

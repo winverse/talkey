@@ -1,9 +1,14 @@
 import React from 'react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke } from '@tauri-apps/api/core'
 import { useAppStore } from '../../../stores/appStore'
-import { abortRecording, setActiveTranslationTarget, stopAskFlow } from '../../../lib/tauri'
+import {
+  abortRecording,
+  getMicMuted,
+  setActiveTranslationTarget,
+  stopAskFlow,
+} from '../../../lib/tauri'
 import { Capsule } from '../index'
 
 vi.mock('framer-motion', () => ({
@@ -34,6 +39,7 @@ vi.mock('../../../lib/tauri', () => ({
   abortAskDictation: vi.fn().mockResolvedValue(undefined),
   abortRecording: vi.fn().mockResolvedValue(undefined),
   getInputDeviceName: vi.fn().mockResolvedValue('MacBook Pro Microphone'),
+  getMicMuted: vi.fn().mockResolvedValue(false),
   setActiveTranslationTarget: vi.fn().mockResolvedValue({
     targets: ['en', 'ja'],
     active_target: 'ja',
@@ -44,6 +50,15 @@ vi.mock('../../../lib/tauri', () => ({
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
+}))
+
+const eventHandlers = vi.hoisted(() => new Map<string, (e: { payload: unknown }) => void>())
+
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: vi.fn((event: string, handler: (e: { payload: unknown }) => void) => {
+    eventHandlers.set(event, handler)
+    return Promise.resolve(() => eventHandlers.delete(event))
+  }),
 }))
 
 afterEach(() => {
@@ -80,6 +95,27 @@ describe('Capsule flow states', () => {
     render(<Capsule />)
 
     expect(await screen.findByText('MacBook Pro Microphone')).toBeInTheDocument()
+  })
+
+  it('warns that the microphone is muted above the recording capsule', async () => {
+    vi.mocked(getMicMuted).mockResolvedValueOnce(true)
+    useAppStore.setState({ pipelineState: 'recording' })
+
+    render(<Capsule />)
+
+    expect(await screen.findByText('capsule.micMuted')).toBeInTheDocument()
+    expect(screen.queryByText('MacBook Pro Microphone')).not.toBeInTheDocument()
+  })
+
+  it('marks the idle capsule when the microphone is muted from outside', async () => {
+    render(<Capsule />)
+
+    expect(screen.queryByLabelText('capsule.micMuted')).not.toBeInTheDocument()
+    await waitFor(() => expect(eventHandlers.has('mic:muted')).toBe(true))
+    act(() => eventHandlers.get('mic:muted')?.({ payload: true }))
+    expect(screen.getByLabelText('capsule.micMuted')).toBeInTheDocument()
+    act(() => eventHandlers.get('mic:muted')?.({ payload: false }))
+    expect(screen.queryByLabelText('capsule.micMuted')).not.toBeInTheDocument()
   })
 
   it('finishes recording with the check button and cancels with X', async () => {

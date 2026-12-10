@@ -868,6 +868,12 @@ pub fn refresh_tray_labels(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the default microphone is muted or silent, for the capsule.
+#[tauri::command]
+pub fn get_mic_muted() -> bool {
+    tray::system_muted()
+}
+
 #[tauri::command]
 pub fn check_accessibility_permission() -> bool {
     pipeline::is_accessibility_trusted()

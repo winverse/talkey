@@ -261,6 +261,7 @@
     }
   },
   "capsule": {
+    "micMuted": "마이크 꺼짐",
     "cancelRecording": "녹음 취소",
     "finishRecording": "받아쓰기 끝내기",
     "cancelled": "받아쓰기 취소됨",

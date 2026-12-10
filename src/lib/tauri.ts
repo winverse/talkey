@@ -26,6 +26,11 @@ export async function getInputDeviceName(): Promise<string | null> {
   return invoke('get_input_device_name')
 }
 
+/** Whether the default microphone is muted or silent (macOS). */
+export async function getMicMuted(): Promise<boolean> {
+  return invoke('get_mic_muted')
+}
+
 /** Opens the main window at `hash`, the same way the tray does. */
 export async function openMainWindow(hash: string): Promise<void> {
   return invoke('open_main_window', { hash })

@@ -1190,6 +1190,7 @@ pub fn run() {
             });
             tray::init_mic_mute(&app_handle);
             tray::spawn_microphone_watcher(app_handle.clone());
+            tray::spawn_mic_mute_watcher(app_handle.clone());
 
             // Close-to-tray: intercept window close
             if let Some(main_window) = app.get_webview_window("main") {
@@ -1318,6 +1319,7 @@ pub fn run() {
             commands::app_mappings::reset_custom_app_mappings,
             commands::app_mappings::set_family_scene_assignment,
             show_ask_window,
+            commands::misc::get_mic_muted,
             commands::misc::check_accessibility_permission,
             commands::misc::request_accessibility_permission,
             commands::misc::request_browser_access,
